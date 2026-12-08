@@ -1,0 +1,34 @@
+name: build
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: "subdirectory with the Dockerfile (e.g. dflash)"
+        required: true
+      tag:
+        description: "image tag (immutable on the cluster: use a new one per build)"
+        required: true
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: free runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune -af
+          df -h /
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: build and push
+        run: |
+          IMG=ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}:${{ inputs.tag }}
+          docker build --pull --no-cache --platform linux/amd64 -t $IMG ${{ inputs.image }}
+          docker push $IMG
+          docker images $IMG
